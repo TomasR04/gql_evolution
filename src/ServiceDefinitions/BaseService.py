@@ -107,6 +107,12 @@ class BaseService(typing.Generic[T]):
     @classmethod
     async def Delete(cls, ctx, entity) -> typing.Any:
         loader = await cls.getLoader(ctx)
+        current = await loader.load(entity.id)
+        if current is None or entity.lastchange != current.lastchange:
+            raise ServiceExceptionWithCode(
+                "Record not found or 'lastchange' is outdated",
+                code='0d18ddfd-b90c-48a5-9590-1e79529713f9',
+            )
         return await loader.delete(entity.id)
 
     @classmethod

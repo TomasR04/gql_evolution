@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import types
 import uuid
 
@@ -28,6 +29,7 @@ class FakeLoader:
         self.update_calls = []
         self.deleted_ids = []
         self.loaded_ids = []
+        self.loaded_rows = {}
 
     def getModel(self):
         return FakeModel
@@ -38,7 +40,7 @@ class FakeLoader:
 
     async def load(self, id):
         self.loaded_ids.append(id)
-        return {"operation": "load", "id": id}
+        return self.loaded_rows.get(id, {"operation": "load", "id": id})
 
     async def page(self, **kwargs):
         self.page_calls.append(kwargs)
@@ -133,9 +135,28 @@ async def test_standard_methods_delegate_to_loader_and_ensure_id():
     assert updated["operation"] == "update"
     assert FakeService.loader.update_calls == [(entity, {"changed": True})]
 
+    entity.lastchange = datetime.datetime.now(datetime.UTC)
+    FakeService.loader.loaded_rows[entity.id] = entity
     deleted = await FakeService.Delete(ctx, entity)
     assert deleted == {"operation": "delete", "id": entity.id}
     assert FakeService.loader.deleted_ids == [entity.id]
+
+
+@pytest.mark.asyncio
+async def test_delete_rejects_outdated_lastchange_before_deleting():
+    FakeService.loader = FakeLoader()
+    ctx = object()
+    lastchange = datetime.datetime.now(datetime.UTC)
+    entity = types.SimpleNamespace(id=uuid.uuid4(), lastchange=lastchange)
+    FakeService.loader.loaded_rows[entity.id] = types.SimpleNamespace(
+        id=entity.id,
+        lastchange=lastchange + datetime.timedelta(seconds=1),
+    )
+
+    with pytest.raises(ServiceExceptionWithCode, match="lastchange.*outdated"):
+        await FakeService.Delete(ctx, entity)
+
+    assert FakeService.loader.deleted_ids == []
 
 
 @pytest.mark.asyncio

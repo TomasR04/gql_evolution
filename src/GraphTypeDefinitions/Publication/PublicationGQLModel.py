@@ -4,6 +4,7 @@ import typing
 import strawberry
 from uoishelpers.gqlpermissions import OnlyForAuthentized
 from uoishelpers.gqlpermissions.LoadDataExtension import LoadDataExtension
+from uoishelpers.gqlpermissions.RbacInsertProviderExtension import RbacInsertProviderExtension
 from uoishelpers.gqlpermissions.RbacProviderExtension import RbacProviderExtension
 from uoishelpers.gqlpermissions.UserAccessControlExtension import UserAccessControlExtension
 from uoishelpers.gqlpermissions.UserRoleProviderExtension import UserRoleProviderExtension
@@ -20,6 +21,9 @@ from uoishelpers.resolvers import (
 
 from src.GraphTypeDefinitions.ApplicationInfo import ApplicationInfo
 from src.GraphTypeDefinitions.BaseGQLModel import BaseGQLModel, IDType
+
+
+PUBLICATION_RBACOBJECT_ID = IDType('51d101a0-81f1-44ca-8366-6cf51432e8d6')
 
 
 PublicationGQLModel = typing.Annotated['PublicationGQLModel', strawberry.lazy('.PublicationGQLModel')]
@@ -89,7 +93,7 @@ class PublicationInsertGQLModel(InputModelMixin):
     issue: typing.Optional[str] = strawberry.field(default=None, description='Issue of the journal')
     pages: typing.Optional[str] = strawberry.field(default=None, description='Page range of the publication')
     createdby_id: strawberry.Private[IDType] = None
-    rbacobject_id: strawberry.Private[IDType] = None
+    rbacobject_id: strawberry.Private[IDType] = PUBLICATION_RBACOBJECT_ID
 
 
 @strawberry.input(description='Input type for deleting a Publication')
@@ -108,7 +112,7 @@ class PublicationMutation:
         extensions=[
             UserAccessControlExtension[InsertError, PublicationGQLModel](roles=['administrátor']),
             UserRoleProviderExtension[InsertError, PublicationGQLModel](),
-            RbacProviderExtension[InsertError, PublicationGQLModel](),
+            RbacInsertProviderExtension[InsertError, PublicationGQLModel](),
         ],
     )
     async def publication_insert(self, info: ApplicationInfo, publication: PublicationInsertGQLModel, rbacobject_id: IDType, user_roles: typing.List[dict]) -> typing.Union[PublicationGQLModel, InsertError[PublicationGQLModel]]:
