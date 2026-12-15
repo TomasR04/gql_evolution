@@ -34,3 +34,4 @@ yarn-error.log*
 
 config.json
 data.json
+.vscode/settings.json
